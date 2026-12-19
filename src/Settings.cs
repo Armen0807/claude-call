@@ -19,7 +19,7 @@ static class Settings
     /// <summary>Whether starting a call leaves the Claude window as it is, even minimized.</summary>
     public static bool StartsInBackground
     {
-        get { return (Registry.GetValue(Home, BackgroundValue, 0) as int? ?? 0) != 0; }
+        get { return (Registry.GetValue(Home, BackgroundValue, 1) as int? ?? 1) != 0; }
         set { Registry.SetValue(Home, BackgroundValue, value ? 1 : 0); }
     }
 

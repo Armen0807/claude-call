@@ -12,12 +12,13 @@ using Forms = System.Windows.Forms;
 sealed class Program : Application
 {
     const string Name = "Claude Call", InstanceId = "ClaudeCall", ShowSettingsId = "ClaudeCall.ShowSettings";
+    const int GuardMs = 3000;
 
     readonly HotkeyListener listener;
     readonly Forms.NotifyIcon trayIcon;
     readonly Overlay overlay = new Overlay();
     SettingsWindow settings;
-    int isToggling;
+    int isToggling, presses;
 
     Program()
     {
@@ -81,9 +82,16 @@ sealed class Program : Application
             try
             {
                 var watch = Stopwatch.StartNew();
-                var isStarted = CallButton.Toggle(!Settings.StartsInBackground);
+                var press = Interlocked.Increment(ref presses);
+                var isInBackground = Settings.StartsInBackground;
+                var guard = isInBackground ? FocusGuard.Start(CallButton.FindWindow()) : null;
+                bool? isStarted = null;
+                var outcome = "";
+                try { isStarted = CallButton.Toggle(!isInBackground); }
+                finally { if (guard != null) guard.StopAfter(GuardMs, sentBack => { if (press == presses) RecordLastRun(outcome + Environment.NewLine + "Claude sent back " + sentBack + " times"); }); }
                 Dispatcher.BeginInvoke((Action)(() => ShowOutcome(isStarted)));
-                RecordLastRun(Describe(isStarted, watch.ElapsedMilliseconds));
+                outcome = (isInBackground ? "in background, " : "window shown, ") + Describe(isStarted, watch.ElapsedMilliseconds) + (isStarted == null ? Environment.NewLine + CallButton.Diagnose() : ", pressed \"" + CallButton.LastPressed + "\"");
+                RecordLastRun(outcome);
             }
             catch (Exception error) { RecordLastRun("failed: " + error); }
             finally { Interlocked.Exchange(ref isToggling, 0); }
