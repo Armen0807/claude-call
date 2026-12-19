@@ -1,10 +1,11 @@
+using System;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-/// <summary>The key and the launch at startup; each change applies at once.</summary>
+/// <summary>The choices of <see cref="Settings"/>; each change applies at once.</summary>
 sealed class SettingsWindow : Window
 {
     static readonly Brush Paper = Freeze(0x26, 0x26, 0x24), Raised = Freeze(0x36, 0x36, 0x33), Ink = Freeze(0xF5, 0xF4, 0xEF), Faint = Freeze(0xB0, 0xAE, 0xA5), Blue = Freeze(0x6A, 0xA9, 0xF4);
@@ -27,7 +28,9 @@ sealed class SettingsWindow : Window
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.CanMinimize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Content = BuildContent(keyButton, hint, BuildStartupBox());
+        Content = BuildContent(keyButton, hint,
+            BuildBox("Start calls without opening the Claude window", Settings.StartsInBackground, isChecked => Settings.StartsInBackground = isChecked),
+            BuildBox("Launch when Windows starts", Settings.LaunchesAtStartup, isChecked => Settings.LaunchesAtStartup = isChecked));
         keyButton.Click += (sender, e) => StartRecording();
         keyButton.LostKeyboardFocus += (sender, e) => { if (isRecording) StopRecording(Settings.Hotkey); };
         ShowHotkey(Settings.Hotkey, "Press it anywhere to start a call, and again to end it.");
@@ -45,7 +48,7 @@ sealed class SettingsWindow : Window
         else StopRecording(pressed);
     }
 
-    protected override void OnClosed(System.EventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
         if (isRecording) StopRecording(Settings.Hotkey);
         base.OnClosed(e);
@@ -77,21 +80,21 @@ sealed class SettingsWindow : Window
         return new Button { Height = 44, FontSize = 16, Foreground = Ink, BorderBrush = Raised, Cursor = Cursors.Hand, Template = new ControlTemplate(typeof(Button)) { VisualTree = frame } };
     }
 
-    static CheckBox BuildStartupBox()
+    static CheckBox BuildBox(string label, bool isChecked, Action<bool> save)
     {
-        var box = new CheckBox { Content = "Launch when Windows starts", Foreground = Ink, IsChecked = Settings.LaunchesAtStartup, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
-        box.Checked += (sender, e) => Settings.LaunchesAtStartup = true;
-        box.Unchecked += (sender, e) => Settings.LaunchesAtStartup = false;
+        var box = new CheckBox { Content = label, Foreground = Ink, IsChecked = isChecked, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
+        box.Checked += (sender, e) => save(true);
+        box.Unchecked += (sender, e) => save(false);
         return box;
     }
 
-    static UIElement BuildContent(Button keyButton, TextBlock hint, CheckBox startupBox)
+    static UIElement BuildContent(Button keyButton, TextBlock hint, params CheckBox[] boxes)
     {
         var column = new StackPanel { Margin = new Thickness(24, 20, 24, 24) };
         column.Children.Add(new TextBlock { Text = "Call key", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
         column.Children.Add(keyButton);
         column.Children.Add(hint);
-        column.Children.Add(startupBox);
+        foreach (var box in boxes) column.Children.Add(box);
         return column;
     }
 

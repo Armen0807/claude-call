@@ -40,6 +40,12 @@ sealed class CallAudio
         new Thread(() => { while (true) ReportUntilNextSearch(report, Find()); }) { IsBackground = true, Name = "Call audio" }.Start();
     }
 
+    /// <summary>Whether the app listens to a microphone now.</summary>
+    public static bool IsListening()
+    {
+        return Find() != null;
+    }
+
     static void ReportUntilNextSearch(Action<Levels> report, CallAudio call)
     {
         const int searchEveryMs = 400, frameMs = 33;

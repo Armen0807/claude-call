@@ -4,7 +4,7 @@ One key to start or end a voice call with Claude, from anywhere in Windows, and 
 
 ![The overlay: quiet, you speaking, Claude speaking](images/overlay.png)
 
-Press **Page Up**: the Claude desktop app comes to the front and a call starts in the session it shows. Press it again, from any app, and the call ends.
+Press **Page Up**: the Claude desktop app comes to the front and a call starts in the session it shows. It can also stay in the background: see [the settings](#the-settings). Press it again, from any app, and the call ends.
 
 > Unofficial project, not affiliated with or endorsed by Anthropic.
 
@@ -48,6 +48,7 @@ It shows whenever the Claude app listens to your microphone, so also while you d
 ![The settings window](images/settings.png)
 
 - **Call key**: click it, then press the key or combination you want, such as `F9` or `Ctrl + Alt + C`. Keys used for typing need Ctrl, Alt or Windows with them.
+- **Start calls without opening the Claude window**: the key leaves the window as it is, even minimized. The call starts in the session that window last showed. If Claude has no window at all, it opens anyway. Off until you tick it.
 - **Launch when Windows starts**: off until you tick it.
 
 Changes apply at once.
@@ -58,7 +59,7 @@ Changes apply at once.
 |---|---|
 | [`Program.cs`](src/Program.cs) | Ties everything together, with the icon by the clock |
 | [`Hotkey.cs`](src/Hotkey.cs) | Takes the key from Windows (`RegisterHotKey`) |
-| [`CallButton.cs`](src/CallButton.cs) | Finds and presses the app's call button through UI Automation, the interface screen readers use |
+| [`CallButton.cs`](src/CallButton.cs) | Finds and presses the app's call button through UI Automation, the interface screen readers use. A minimized or covered app stops updating what it lists there, so it is asked to refresh first |
 | [`CallAudio.cs`](src/CallAudio.cs) | Reads how loud you and Claude are from the meters of Windows' volume mixer |
 | [`Overlay.cs`](src/Overlay.cs) | Draws the animated pill |
 | [`SettingsWindow.cs`](src/SettingsWindow.cs), [`Settings.cs`](src/Settings.cs) | The settings, kept in the registry under `HKEY_CURRENT_USER\Software\ClaudeCall` |

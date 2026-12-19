@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
@@ -52,10 +53,9 @@ sealed class Program : Application
         return icon;
     }
 
-    static string ToggleSafely()
+    static string Describe(bool? isStarted, long tookMs)
     {
-        try { return CallButton.Toggle(); }
-        catch (Exception error) { return "failed: " + error; }
+        return isStarted == null ? "no call button found" : (isStarted.Value ? "call started, " : "call ended, ") + tookMs + " ms";
     }
 
     static void RecordLastRun(string outcome)
@@ -78,11 +78,22 @@ sealed class Program : Application
         if (Interlocked.Exchange(ref isToggling, 1) == 1) return;
         Task.Run(() =>
         {
-            var outcome = ToggleSafely();
-            Interlocked.Exchange(ref isToggling, 0);
-            RecordLastRun(outcome ?? "no call button found");
-            if (outcome == null) Dispatcher.BeginInvoke((Action)(() => Tell("No call button in the Claude window. Open a session first.")));
+            try
+            {
+                var watch = Stopwatch.StartNew();
+                var isStarted = CallButton.Toggle(!Settings.StartsInBackground);
+                Dispatcher.BeginInvoke((Action)(() => ShowOutcome(isStarted)));
+                RecordLastRun(Describe(isStarted, watch.ElapsedMilliseconds));
+            }
+            catch (Exception error) { RecordLastRun("failed: " + error); }
+            finally { Interlocked.Exchange(ref isToggling, 0); }
         });
+    }
+
+    void ShowOutcome(bool? isStarted)
+    {
+        if (isStarted == null) Tell("No call button in the Claude window. Open a session first.");
+        else overlay.Expect(isStarted.Value);
     }
 
     void ShowSettings()

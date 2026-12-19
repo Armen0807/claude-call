@@ -12,7 +12,7 @@ static class CallButton
     const string EndName = "End call";
     static readonly string[] StartNames = { "Talk to Claude", "Use voice mode" };
     const string App = @"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude";
-    const int TimeoutMs = 15000, RetryMs = 50;
+    const int TimeoutMs = 15000, RetryMs = 50, PatienceMs = 1000;
     const int SW_RESTORE = 9;
 
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -24,30 +24,34 @@ static class CallButton
         new PropertyCondition(AutomationElement.IsEnabledProperty, true),
         new OrCondition(StartNames.Concat(new[] { EndName }).Select(name => (Condition)new PropertyCondition(AutomationElement.NameProperty, name)).ToArray()));
 
+    static readonly TreeWalker PageOf = new TreeWalker(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+
     /// <summary>Makes the app list its buttons, which is slow the first time only.</summary>
     public static void WarmUp()
     {
         FindButton(FindWindow());
     }
 
-    /// <summary>Ends the call in progress, leaving the windows as they are; else shows the app and starts one.</summary>
-    /// <returns>What was done and in how long; null when no button showed up in time.</returns>
-    public static string Toggle()
+    /// <summary>Ends the call in progress, leaving the windows as they are; else starts one.</summary>
+    /// <param name="isAppShown">Whether starting a call brings the app to the front. An app without a window, or whose button stays missing, is shown either way.</param>
+    /// <returns>Whether a call was started, rather than ended; null when no button showed up in time.</returns>
+    public static bool? Toggle(bool isAppShown)
     {
         var watch = Stopwatch.StartNew();
         var isShown = false;
         while (watch.ElapsedMilliseconds < TimeoutMs)
         {
             var window = FindWindow();
-            var button = FindButton(window);
             try
             {
-                var isInCall = button != null && button.Current.Name == EndName;
-                if (!isInCall && !isShown) { ShowApp(window); isShown = true; }
+                var button = FindFreshButton(window);
+                var isInCall = button != null && IsEnd(button);
+                var needsApp = isAppShown || window == IntPtr.Zero || (button == null && watch.ElapsedMilliseconds > PatienceMs);
+                if (!isInCall && !isShown && needsApp) { ShowApp(window); isShown = true; }
                 if (button != null)
                 {
                     ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-                    return (isInCall ? "call ended, " : "call started, ") + watch.ElapsedMilliseconds + " ms";
+                    return !isInCall;
                 }
             }
             catch (ElementNotAvailableException) { /* WARNING: the page redraws at any time; look again */ }
@@ -65,6 +69,38 @@ static class CallButton
                 catch (Exception) { /* WARNING: it may end meanwhile, or not be ours to read */ }
             }
         return IntPtr.Zero;
+    }
+
+    /// <summary>The button as it is now: while the window is minimized or covered, the app goes on listing the one from before.</summary>
+    /// <remarks>The new one is known by agreeing with the microphone. They may never agree, as during dictation: the wait is short.</remarks>
+    static AutomationElement FindFreshButton(IntPtr window)
+    {
+        const int settleMs = 600, refreshMs = 30;
+        var button = FindButton(window);
+        if (button == null) return null;
+        var isListening = CallAudio.IsListening();
+        var page = PageOf.GetParent(button);
+        var watch = Stopwatch.StartNew();
+        do
+        {
+            Refresh(page);
+            Thread.Sleep(refreshMs);
+            button = FindButton(window);
+        }
+        while ((button == null || IsEnd(button) != isListening) && watch.ElapsedMilliseconds < settleMs);
+        return button;
+    }
+
+    /// <summary>Asks the page to scroll to itself: nothing moves, but the app lists its buttons anew.</summary>
+    static void Refresh(AutomationElement page)
+    {
+        object scroll;
+        if (page != null && page.TryGetCurrentPattern(ScrollItemPattern.Pattern, out scroll)) ((ScrollItemPattern)scroll).ScrollIntoView();
+    }
+
+    static bool IsEnd(AutomationElement button)
+    {
+        return button.Current.Name == EndName;
     }
 
     static AutomationElement FindButton(IntPtr window)

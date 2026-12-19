@@ -4,7 +4,7 @@ using Microsoft.Win32;
 /// <summary>What the user chose, kept in the registry under their own account.</summary>
 static class Settings
 {
-    const string Home = @"HKEY_CURRENT_USER\Software\ClaudeCall", KeyValue = "Hotkey";
+    const string Home = @"HKEY_CURRENT_USER\Software\ClaudeCall", KeyValue = "Hotkey", BackgroundValue = "StartsInBackground";
     const string StartupPath = @"Software\Microsoft\Windows\CurrentVersion\Run", StartupValue = "ClaudeCall";
 
     /// <summary>Whether a key was ever saved.</summary>
@@ -14,6 +14,13 @@ static class Settings
     {
         get { return Hotkey.FromText(ReadHotkeyText()) ?? Hotkey.Default; }
         set { Registry.SetValue(Home, KeyValue, value.ToText()); }
+    }
+
+    /// <summary>Whether starting a call leaves the Claude window as it is, even minimized.</summary>
+    public static bool StartsInBackground
+    {
+        get { return (Registry.GetValue(Home, BackgroundValue, 0) as int? ?? 0) != 0; }
+        set { Registry.SetValue(Home, BackgroundValue, value ? 1 : 0); }
     }
 
     /// <summary>Whether Windows starts the program when the user signs in.</summary>

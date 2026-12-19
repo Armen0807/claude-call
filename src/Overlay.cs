@@ -21,6 +21,9 @@ sealed class Overlay : Window
     readonly SolidColorBrush barBrush = new SolidColorBrush(YourColor);
     readonly TranslateTransform slide = new TranslateTransform(0, SlideBy);
     Levels levels;
+    bool isShown;
+    bool? expected;
+    DateTime expectedUntil;
     double loudness, claudeShare;
     TimeSpan lastFrame;
 
@@ -46,10 +49,19 @@ sealed class Overlay : Window
     /// <summary>Shows the levels of the call now; null when there is none, which hides the pill.</summary>
     public void Follow(Levels current)
     {
-        var wasInCall = levels != null;
         levels = current;
-        if (current != null && !wasInCall) Appear();
-        if (current == null && wasInCall) Disappear();
+        if (expected == (current != null) || DateTime.UtcNow > expectedUntil) expected = null;
+        SetShown(expected ?? current != null);
+    }
+
+    /// <summary>Shows or hides the pill at once: the app takes a moment to open or close the microphone.</summary>
+    /// <remarks>What <see cref="Follow"/> hears decides again as soon as it agrees, or after a few seconds if it never does.</remarks>
+    public void Expect(bool isInCall)
+    {
+        const int patienceSeconds = 8;
+        expected = isInCall;
+        expectedUntil = DateTime.UtcNow.AddSeconds(patienceSeconds);
+        SetShown(isInCall);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -101,6 +113,14 @@ sealed class Overlay : Window
         };
     }
 
+    void SetShown(bool shouldShow)
+    {
+        if (shouldShow == isShown) return;
+        isShown = shouldShow;
+        if (shouldShow) Appear();
+        else Disappear();
+    }
+
     void Appear()
     {
         Left = SystemParameters.WorkArea.Left + (SystemParameters.WorkArea.Width - Width) / 2;
@@ -115,7 +135,7 @@ sealed class Overlay : Window
     {
         Fade(0, SlideBy, (sender, e) =>
         {
-            if (levels != null) return;
+            if (isShown) return;
             CompositionTarget.Rendering -= DrawFrame;
             Hide();
         });
