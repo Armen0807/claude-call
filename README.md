@@ -1,6 +1,8 @@
 # Claude Call
 
-One key to start or end a voice call with Claude, from anywhere in Windows.
+One key to start or end a voice call with Claude, from anywhere in Windows, and a small animated overlay while you are on it.
+
+![The overlay: quiet, you speaking, Claude speaking](images/overlay.png)
 
 Press **Page Up**: the Claude desktop app comes to the front and a call starts in the session it shows. Press it again, from any app, and the call ends.
 
@@ -21,7 +23,7 @@ cd claude-call
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-This builds `ClaudeCall.exe`, puts a **Claude call** shortcut on your desktop and starts the program. Keep the folder: the shortcut points to it.
+This builds `ClaudeCall.exe`, puts a **Claude Call** shortcut on your desktop, starts the program and opens its settings. Keep the folder: the shortcut points to it.
 
 ## Use
 
@@ -29,39 +31,50 @@ This builds `ClaudeCall.exe`, puts a **Claude call** shortcut on your desktop an
 |---|---|
 | Start a call | Open a session in Claude, then press Page Up |
 | End the call | Press Page Up again |
-| Turn the program on | Double-click **Claude call** on the desktop |
-| Turn it off | End `ClaudeCall` in Task Manager, or run `Stop-Process -Name ClaudeCall` |
+| Open the settings | Click the Claude Call icon by the clock, or double-click the desktop shortcut |
+| Turn the program off | Right-click the icon by the clock, then **Quit** |
+| Turn it on again | Double-click the desktop shortcut |
 
-While the program runs, the key is taken in every app, so Page Up no longer scrolls. Once it is off, the key works as usual again.
+While the program runs, its key is taken in every app, so Page Up no longer scrolls. Once it is off, the key works as usual again.
 
-It does not start with Windows. To make it do so, press `Win+R`, open `shell:startup` and copy the desktop shortcut there.
+### The overlay
 
-### Change the key
+During a call, a small pill sits at the bottom of your main screen. Its bars move with the sound: **blue when you speak, orange when Claude does**. Clicks go through it, and it never takes the focus.
 
-Run the installer again with another key:
+It shows whenever the Claude app listens to your microphone, so also while you dictate.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1 -Key Ctrl+Alt+PageUp
-```
+### The settings
 
-Names are those of the .NET [`Keys`](https://learn.microsoft.com/dotnet/api/system.windows.forms.keys) list, such as `F9`, `Pause` or `Ctrl+Shift+F12`.
+![The settings window](images/settings.png)
+
+- **Call key**: click it, then press the key or combination you want, such as `F9` or `Ctrl + Alt + C`. Keys used for typing need Ctrl, Alt or Windows with them.
+- **Launch when Windows starts**: off until you tick it.
+
+Changes apply at once.
 
 ## How it works
 
-[`ClaudeCall.cs`](ClaudeCall.cs) is a single file with no window:
+| File | What it does |
+|---|---|
+| [`Program.cs`](src/Program.cs) | Ties everything together, with the icon by the clock |
+| [`Hotkey.cs`](src/Hotkey.cs) | Takes the key from Windows (`RegisterHotKey`) |
+| [`CallButton.cs`](src/CallButton.cs) | Finds and presses the app's call button through UI Automation, the interface screen readers use |
+| [`CallAudio.cs`](src/CallAudio.cs) | Reads how loud you and Claude are from the meters of Windows' volume mixer |
+| [`Overlay.cs`](src/Overlay.cs) | Draws the animated pill |
+| [`SettingsWindow.cs`](src/SettingsWindow.cs), [`Settings.cs`](src/Settings.cs) | The settings, kept in the registry under `HKEY_CURRENT_USER\Software\ClaudeCall` |
 
-1. It registers the key with Windows (`RegisterHotKey`) and sleeps until it is pressed.
-2. It looks for the call button in the Claude window through UI Automation, the interface screen readers use.
-3. If it finds **End call**, it presses it and leaves your windows as they are. Otherwise it brings Claude to the front and presses **Talk to Claude**.
-
-It runs on your machine only: it makes no network request and records no sound. The call itself is the Claude app's own.
+It runs on your machine only: it makes no network request and **records no sound**, it only reads volume levels. The call itself is the Claude app's own.
 
 **Why not a plain shortcut key?** Windows can give a desktop shortcut its own key, and the first version did that. On the machine it was written on, Windows took about 3 seconds to react. Listening for the key directly brought the whole thing down to about 0.1 second.
+
+## Uninstall
+
+Untick **Launch when Windows starts**, quit the program, then delete the folder and the desktop shortcut.
 
 ## Troubleshooting
 
 `last-run.txt`, next to the program, says what the last key press did and how long it took.
 
-- **"No call button in the Claude window"**: open a session first. If one is open, the app may have renamed its buttons, or be in another language: change the names at the top of `ClaudeCall.cs` and run `install.ps1` again.
-- **"Another program already uses PageUp"**: pick another key, as above.
+- **"No call button in the Claude window"**: open a session first. If one is open, the app may have renamed its buttons, or be in another language: change the names at the top of `src/CallButton.cs` and run `install.ps1` again.
+- **"Already used by another program"**: pick another key in the settings.
 - **The app is never found**: only the packaged version of Claude, installed under `WindowsApps`, is recognised.
